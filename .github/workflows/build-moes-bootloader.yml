@@ -87,12 +87,17 @@ jobs:
             btcode/build-ramtest/test.bin \
             > moes-sha256.txt
 
+      
       - name: Upload build artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: moes-bootloader-test
+          name: moes-bootloader-diagnostics
           path: |
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot-img/moes/boot.bin
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
-            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
-          if-no-files-found: error
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot/build/**/*.d
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot/build-ramtest/**/*.d
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build/**/*.d
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/**/*.d
+          if-no-files-found: warn
