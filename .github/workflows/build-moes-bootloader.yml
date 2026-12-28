@@ -87,6 +87,27 @@ jobs:
             btcode/build-ramtest/test.bin \
             > moes-sha256.txt
 
+      - name: Diagnose compiler include paths
+        if: always()
+        run: |
+          set +e
+          GCC="$(find "$GITHUB_WORKSPACE" -type f -name 'mips-lexra-linux-musl-gcc' -perm -u+x -print -quit)"
+          {
+            echo "=== Compiler path ==="
+            echo "${GCC:-NOT FOUND}"
+            if [ -n "$GCC" ]; then
+              echo "=== Sysroot ==="
+              "$GCC" -print-sysroot
+              echo "=== GCC internal include directory ==="
+              "$GCC" -print-file-name=include
+              echo "=== Include search paths ==="
+              "$GCC" -v -E -x c /dev/null
+              echo "=== Header trace for standard headers ==="
+              printf '#include <stdint.h>\\n#include <stddef.h>\\n#include <stdarg.h>\\n' | "$GCC" -E -H -x c -
+            fi
+          } > moes-compiler-diagnostics.txt 2>&1
+          cat moes-compiler-diagnostics.txt
+
       
       - name: Upload build artifacts
         if: always()
@@ -96,6 +117,8 @@ jobs:
           path: |
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot-img/moes/boot.bin
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
+            moes-compiler-diagnostics.txt
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot/build/**/*.d
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot/build-ramtest/**/*.d
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build/**/*.d
