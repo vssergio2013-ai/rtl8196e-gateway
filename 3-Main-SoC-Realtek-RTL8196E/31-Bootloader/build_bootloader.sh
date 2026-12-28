@@ -153,11 +153,10 @@ make -C "$SCRIPT_DIR/boot" CROSS="$CROSS_PREFIX" boot JUMP_ADDR="$JUMP_ADDR" BOA
 make -C "$SCRIPT_DIR/btcode" $BTCODE_VARS OUTDIR=build-ramtest RAMTEST_TRACE=1
 
 # --- Include trace check ----------------------------------------------------
-# The loader is freestanding and owns every header it uses; the only outside
-# files are the compiler's own <stdint.h>, <stddef.h> and <stdarg.h>, which
-# gcc serves from lib/gcc/ under -ffreestanding.  The -MD dependency files of
-# every unit must therefore name nothing under the toolchain sysroot — that
-# is where a lost -ffreestanding, or a stray <string.h>, would show first.
+# The bootloader is freestanding. This toolchain nevertheless supplies the
+# standard integer/size/varargs interfaces from musl's sysroot. Permit only
+# these exact headers and their two internal type-definition headers; reject
+# all other sysroot headers (for example string.h, stdio.h, or libc APIs).
 echo ""
 echo "--- Checking the include trace ---"
 dep_files="$(find "$SCRIPT_DIR/boot/build" "$SCRIPT_DIR/boot/build-ramtest" \
@@ -165,11 +164,22 @@ dep_files="$(find "$SCRIPT_DIR/boot/build" "$SCRIPT_DIR/boot/build-ramtest" \
 n_dep=$(echo "$dep_files" | grep -c .)
 outside="$(cat $dep_files | tr ' \\' '\n\n' | grep '^/' | sort -u)"
 
-# GCC's -ffreestanding still provides the standard integer/size/varargs
-# headers through the musl sysroot on this toolchain.  Permit only the exact
-# headers observed for those compiler-provided interfaces; any other sysroot
-# header remains an error (for example string.h/stdio.h or libc headers).
-allowed_sysroot_re='^.*\/sysroot\/usr\/include\/(stdint\.h|stddef\.h|stdarg\.h|bits\/alltypes\.h|bits\/stdint\.h)
+allowed_sysroot_re='^.*\/sysroot\/usr\/include\/(stdint\.h|stddef\.h|stdarg\.h|bits\/alltypes\.h|bits\/stdint\.h)$'
+sysroot_headers="$(echo "$outside" | grep '/sysroot/' || true)"
+unexpected_sysroot="$(echo "$sysroot_headers" | grep -Ev "$allowed_sysroot_re" || true)"
+if [ -n "$unexpected_sysroot" ]; then
+    echo "ERROR: unexpected sysroot header(s) in freestanding build:" >&2
+    echo "$unexpected_sysroot" >&2
+    exit 1
+fi
+
+unexpected_outside="$(echo "$outside" | grep -Ev "$allowed_sysroot_re" | grep -v '/lib/gcc/' || true)"
+if [ -n "$unexpected_outside" ]; then
+    echo "ERROR: a unit includes a header from outside the tree and outside gcc's own:" >&2
+    echo "$unexpected_outside" >&2
+    exit 1
+fi
+echo "$n_dep dependency files, allowed compiler headers: $(echo "$sysroot_headers" | sed 's|.*/||' | tr '\n' ' ')"
 
 # --- Summary ----------------------------------------------------------------
 
