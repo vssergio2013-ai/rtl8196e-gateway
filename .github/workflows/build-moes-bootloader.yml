@@ -103,7 +103,7 @@ jobs:
               echo "=== Include search paths ==="
               "$GCC" -v -E -x c /dev/null
               echo "=== Header trace for standard headers ==="
-              printf '#include <stdint.h>\\n#include <stddef.h>\\n#include <stdarg.h>\\n' | "$GCC" -E -H -x c -
+              printf '#include <stdint.h>\n#include <stddef.h>\n#include <stdarg.h>\n' | "$GCC" -E -H -x c -
             fi
           } > moes-compiler-diagnostics.txt 2>&1
           cat moes-compiler-diagnostics.txt
