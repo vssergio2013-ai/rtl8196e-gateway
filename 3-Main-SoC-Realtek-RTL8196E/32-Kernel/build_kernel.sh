@@ -35,6 +35,28 @@ BOARD="${BOARD:-lidl}"
 # ── Platform source and pin (lib/platform.sh) ─────────────────────────────
 . "${PROJECT_ROOT}/lib/platform.sh"
 platform_resolve || exit 1
+
+# ── MOES/platform patches (kept in this firmware repository) ──────────────
+# Never modify the pinned platform checkout: make a clean work copy and apply
+# reviewed patches there. The upstream pin remains reproducible and untouched.
+PLATFORM_PATCH_DIR="${SCRIPT_DIR}/platform-patches"
+if [ -d "${PLATFORM_PATCH_DIR}" ] && find "${PLATFORM_PATCH_DIR}" -maxdepth 1 -type f -name '*.patch' -print -quit | grep -q .; then
+    PLATFORM_WORK="${PROJECT_ROOT}/.platform-work/rtl8196e-linux-${PLATFORM_COMMIT}"
+    echo "Preparing patched platform worktree: ${PLATFORM_WORK}"
+    rm -rf "${PLATFORM_WORK}"
+    mkdir -p "${PLATFORM_WORK}"
+    git -C "${PLATFORM_SRC}" archive "${PLATFORM_COMMIT}" | tar -x -C "${PLATFORM_WORK}"
+    for platform_patch in "${PLATFORM_PATCH_DIR}"/*.patch; do
+        [ -f "$platform_patch" ] || continue
+        echo "Applying platform patch: $(basename "$platform_patch")"
+        git -C "${PLATFORM_WORK}" apply --check "$platform_patch"
+        git -C "${PLATFORM_WORK}" apply "$platform_patch"
+    done
+    PLATFORM_SRC="${PLATFORM_WORK}"
+    export PLATFORM_SRC
+    echo "Platform patches applied; pinned source remains unchanged."
+fi
+
 PLATFORM_BUILD="${PLATFORM_SRC}/kernel/build_kernel.sh"
 [ -x "$PLATFORM_BUILD" ] || { echo "ERROR: no kernel/build_kernel.sh in $PLATFORM_SRC" >&2; exit 1; }
 
