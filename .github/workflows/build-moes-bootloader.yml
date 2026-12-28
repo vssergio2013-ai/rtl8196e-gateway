@@ -1,0 +1,98 @@
+
+name: Build MOES bootloader
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build MOES bootloader
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout gateway repository
+        uses: actions/checkout@v7
+
+      - name: Checkout pinned RTL8196E platform
+        uses: actions/checkout@v7
+        with:
+          repository: jnilo1/rtl8196e-linux
+          ref: f831e25820cde3924474dcbe98d2fd269f526c0f
+          path: rtl8196e-linux
+
+      - name: Install build dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            bison flex gawk bc \
+            help2man texinfo \
+            libtool-bin autoconf automake \
+            libncurses5-dev libncursesw5-dev \
+            gperf unzip wget curl \
+            bzip2 xz-utils \
+            zlib1g-dev libexpat1-dev \
+            libc6-i386 zlib1g:i386 \
+            python3 git file
+
+      - name: Build crosstool-NG
+        run: |
+          set -euo pipefail
+          export PROJECT_ROOT="$GITHUB_WORKSPACE"
+
+          ./rtl8196e-linux/toolchain/install_crosstool_ng.sh
+          ./rtl8196e-linux/toolchain/build_toolchain.sh
+
+      - name: Build Realtek host tools
+        run: |
+          set -euo pipefail
+
+          TOOLS="1-Build-Environment/11-realtek-tools"
+          mkdir -p "$TOOLS/bin"
+
+          make -C "$TOOLS/cvimg" clean
+          make -C "$TOOLS/cvimg"
+          cp "$TOOLS/cvimg/cvimg" "$TOOLS/bin/"
+
+          make -C "$TOOLS/lzma-4.65/CPP/7zip/Compress/LZMA_Alone" \
+            -f makefile.gcc
+
+          cp "$TOOLS/lzma-4.65/CPP/7zip/Compress/LZMA_Alone/lzma" \
+            "$TOOLS/bin/"
+
+      - name: Build MOES bootloader
+        run: |
+          set -euo pipefail
+
+          cd 3-Main-SoC-Realtek-RTL8196E/31-Bootloader
+
+          test -f boards/moes/board.h
+
+          BOARD=moes ./build_bootloader.sh
+
+          test -s boot-img/moes/boot.bin
+          test -s btcode/build-ramtest/test.bin
+
+          echo "MOES build results:"
+          ls -lh boot-img/moes/boot.bin
+          ls -lh btcode/build-ramtest/test.bin
+
+          sha256sum \
+            boot-img/moes/boot.bin \
+            btcode/build-ramtest/test.bin \
+            > moes-sha256.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: moes-bootloader-test
+          path: |
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot-img/moes/boot.bin
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
+            3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
+          if-no-files-found: error
