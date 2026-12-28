@@ -164,17 +164,42 @@ dep_files="$(find "$SCRIPT_DIR/boot/build" "$SCRIPT_DIR/boot/build-ramtest" \
                   "$SCRIPT_DIR/btcode/build" "$SCRIPT_DIR/btcode/build-ramtest" -name '*.d')"
 n_dep=$(echo "$dep_files" | grep -c .)
 outside="$(cat $dep_files | tr ' \\' '\n\n' | grep '^/' | sort -u)"
-if echo "$outside" | grep -q 'sysroot'; then
-    echo "ERROR: a unit includes a sysroot header (the build is freestanding):" >&2
-    echo "$outside" | grep 'sysroot' >&2
+
+# GCC's -ffreestanding still provides the standard integer/size/varargs
+# headers through the musl sysroot on this toolchain.  Permit only the exact
+# headers observed for those compiler-provided interfaces; any other sysroot
+# header remains an error (for example string.h/stdio.h or libc headers).
+allowed_sysroot_re='^.*\/sysroot\/usr\/include\/(stdint\.h|stddef\.h|stdarg\.h|bits\/alltypes\.h|bits\/stdint\.h)
+
+# --- Summary ----------------------------------------------------------------
+
+echo ""
+echo "========================================="
+echo "  BUILD SUMMARY"
+echo "========================================="
+echo ""
+[ -f "$SCRIPT_DIR/boot-img/$BOARD/boot.bin" ] && ls -lh "$SCRIPT_DIR/boot-img/$BOARD/boot.bin"
+[ -f "$SCRIPT_DIR/btcode/build-ramtest/test.bin" ] && ls -lh "$SCRIPT_DIR/btcode/build-ramtest/test.bin"
+echo ""
+echo "Done."
+
+sysroot_headers="$(echo "$outside" | grep '/sysroot/' || true)"
+unexpected_sysroot="$(echo "$sysroot_headers" | grep -Ev "$allowed_sysroot_re" || true)"
+if [ -n "$unexpected_sysroot" ]; then
+    echo "ERROR: unexpected sysroot header(s) in freestanding build:" >&2
+    echo "$unexpected_sysroot" >&2
     exit 1
 fi
-if [ -n "$outside" ] && echo "$outside" | grep -qv '/lib/gcc/'; then
+
+# Apart from the explicitly allowed compiler interface headers above, source
+# dependencies must stay in the project tree or GCC's own internal headers.
+unexpected_outside="$(echo "$outside" | grep -Ev "$allowed_sysroot_re" | grep -v '/lib/gcc/' || true)"
+if [ -n "$unexpected_outside" ]; then
     echo "ERROR: a unit includes a header from outside the tree and outside gcc's own:" >&2
-    echo "$outside" | grep -v '/lib/gcc/' >&2
+    echo "$unexpected_outside" >&2
     exit 1
 fi
-echo "$n_dep dependency files, outside headers: $(echo "$outside" | sed 's|.*/||' | tr '\n' ' ')"
+echo "$n_dep dependency files, allowed compiler headers: $(echo "$sysroot_headers" | sed 's|.*/||' | tr '\n' ' ')"
 
 # --- Summary ----------------------------------------------------------------
 
