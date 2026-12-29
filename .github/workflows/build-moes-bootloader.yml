@@ -107,6 +107,22 @@ jobs:
           sha256sum "$IMAGE" > moes-rootfs-sha256.txt
           cat moes-rootfs-sha256.txt
 
+      - name: Build MOES JFFS2 userdata
+        run: |
+          set -euo pipefail
+
+          USERDATA="3-Main-SoC-Realtek-RTL8196E/34-Userdata"
+          BOARD=moes-nh-gwz1 "$USERDATA/build_userdata.sh" --jffs2-only
+
+          IMAGE="$USERDATA/userdata.bin"
+          test -s "$IMAGE"
+          SIZE="$(stat -c '%s' "$IMAGE")"
+          MAX=12451840
+          echo "MOES userdata image: $SIZE bytes (partition limit: $MAX)"
+          test "$SIZE" -le "$MAX"
+          sha256sum "$IMAGE" > moes-userdata-sha256.txt
+          cat moes-userdata-sha256.txt
+
       - name: Build MOES Linux 6.18 kernel
         env:
           PLATFORM_SRC: ${{ github.workspace }}/rtl8196e-linux
@@ -159,6 +175,8 @@ jobs:
             moes-kernel-sha256.txt
             3-Main-SoC-Realtek-RTL8196E/33-Rootfs/rootfs.bin
             moes-rootfs-sha256.txt
+            3-Main-SoC-Realtek-RTL8196E/34-Userdata/userdata.bin
+            moes-userdata-sha256.txt
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
             moes-compiler-diagnostics.txt
