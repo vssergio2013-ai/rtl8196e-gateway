@@ -68,14 +68,13 @@ else
     echo "No automatic erase is attempted; inspect /proc/mtd and JFFS2 before recovery."
 fi
 
-# Execute only scripts in our dedicated MOES namespace.
-# The factory Tuya filesystem may contain /userdata/etc/init.d scripts;
-# never execute those. Our writable data partition uses /userdata/moes.
-MOES_INIT_DIR="/userdata/moes/etc/init.d"
-if [ -d "$MOES_INIT_DIR" ]; then
+# Only start services from a userdata image carrying our explicit marker.
+# This prevents accidental execution of factory Tuya scripts if the old
+# JFFS2 partition is still present during bring-up.
+if [ -f /userdata/.moes-userdata-v1 ]; then
     echo ""
     echo "===== Launching MOES userdata services ====="
-    for i in "$MOES_INIT_DIR"/S??*; do
+    for i in /userdata/etc/init.d/S??*; do
         [ -f "$i" ] || continue
         if [ -x "$i" ]; then
             echo "Starting ${i##*/}"
@@ -84,7 +83,7 @@ if [ -d "$MOES_INIT_DIR" ]; then
     done
     echo "MOES userdata services started"
 else
-    echo "No MOES userdata services installed yet"
+    echo "MOES userdata marker missing; skipping userdata init scripts"
 fi
 
 echo ""
