@@ -45,7 +45,7 @@ fi
 
 # Find writable JFFS2 userdata by its Device Tree label. MOES uses mtd4;
 # reference boards use mtd3. Never fall back to a guessed index.
-USERDATA_MTD_INDEX="$(awk -F: '$2 ~ /"jffs2-fs"/ { sub(/^mtd/, "", $1); print $1; exit }' /proc/mtd)"
+USERDATA_MTD_INDEX="$(awk -F: '$2 ~ /"jffs2-fs"/ { sub(/^mtd/, "", $1); sub(/:$/, "", $1); print $1; exit }' /proc/mtd)"
 if [ -z "$USERDATA_MTD_INDEX" ]; then
     echo "ERROR: no jffs2-fs partition found in /proc/mtd; refusing to mount userdata"
 else
