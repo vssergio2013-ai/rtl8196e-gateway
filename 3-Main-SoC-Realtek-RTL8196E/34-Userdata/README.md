@@ -2,9 +2,10 @@
 
 This directory contains the writable user partition for the gateway.
 
-> **Board- and kernel-agnostic:** the same `userdata.bin` works for every board
-> (`lidl`, `sengled-e39-g8c`) and kernel line (`6.18`, `7.3`). No `BOARD`/`KERNEL`
-> selection applies here.
+> **Kernel-agnostic, board-aware:** the JFFS2 contents are shared, but the Realtek image
+> header and padding depend on the board's MTD layout. Build MOES with
+> `BOARD=moes-nh-gwz1 ./build_userdata.sh`; its userdata partition starts at `0x420000`
+> and is `0xBE0000` bytes. Reference boards use the `0x400000` / `0xC00000` layout.
 
 ## Overview
 
