@@ -2,7 +2,7 @@ diff --git a/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile b/kernel/file
 index a5e900bd858c650cf9fa5488b35f576add022a92..0000000000000000000000000000000000000000 100644
 --- a/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile
 +++ b/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile
-@@ -11,6 +11,7 @@ dtb-$(CONFIG_DTB_RTL8196E_GEN)	+= rtl8196e.dtb
+@@ -11,4 +11,5 @@ dtb-$(CONFIG_DTB_RTL8196E_GEN)	+= rtl8196e.dtb
  
  dtb-$(CONFIG_DTB_RTL8196E_SENGLED_E39_G8C)	+= rtl8196e-sengled-e39-g8c.dtb
 +dtb-$(CONFIG_DTB_RTL8196E_MOES_NH_GWZ1)	+= rtl8196e-moes-nh-gwz1.dtb
@@ -12,7 +12,7 @@ diff --git a/kernel/files-6.18/arch/mips/realtek/Kconfig b/kernel/files-6.18/arc
 index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
 --- a/kernel/files-6.18/arch/mips/realtek/Kconfig
 +++ b/kernel/files-6.18/arch/mips/realtek/Kconfig
-@@ -39,6 +39,10 @@ config DTB_RTL8196E_SENGLED_E39_G8C
+@@ -39,5 +39,10 @@ config DTB_RTL8196E_SENGLED_E39_G8C
  		bool "Sengled Smart Hub G4 E39-G8C (rtl8196e-sengled-e39-g8c.dtb)"
  		depends on SOC_RTL8196E
  		select BUILTIN_DTB
@@ -26,7 +26,7 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
 diff --git a/kernel/build_kernel.sh b/kernel/build_kernel.sh
 --- a/kernel/build_kernel.sh
 +++ b/kernel/build_kernel.sh
-@@ -140,6 +140,7 @@ BOARD="${BOARD:-lidl}"
+@@ -140,8 +140,9 @@ BOARD="${BOARD:-lidl}"
  case "$BOARD" in
      lidl) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_GEN" ;;
      sengled-e39-g8c) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_SENGLED_E39_G8C" ;;
@@ -41,35 +41,35 @@ diff --git a/kernel/build_kernel.sh b/kernel/build_kernel.sh
 diff --git a/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c b/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
 --- a/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
 +++ b/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
-@@ -1405,6 +1405,12 @@ static int param_set_nrst_pulse(const char *val, const struct kernel_param *kp)
+@@ -1405,5 +1405,10 @@ static int param_set_nrst_pulse(const char *val, const struct kernel_param *kp)
  		return 0;
  
  	mutex_lock(&nrst_pulse_lock);
 +	if (rtl_nrst_gpio < 0) {
 +		mutex_unlock(&nrst_pulse_lock);
-+		pr_err(DRV_NAME ": nrst_pulse: this board has no mapped nRST GPIO\\n");
++		pr_err(DRV_NAME ": nrst_pulse: this board has no mapped nRST GPIO\n");
 +		return -ENODEV;
 +	}
  	nrst_lookup.table[0].chip_hwnum = rtl_nrst_gpio;
  	gpiod_add_lookup_table(&nrst_lookup);
-@@ -1444,7 +1450,7 @@ static int param_set_nrst_gpio(const char *val, const struct kernel_param *kp)
+@@ -1444,5 +1450,5 @@ static int param_set_nrst_gpio(const char *val, const struct kernel_param *kp)
  	ret = kstrtoint(val, 0, &new_v);
  	if (ret)
  		return ret;
 -	if (new_v < 0 || new_v > 31)
 +	if (new_v < -1 || new_v > 31)
  		return -EINVAL;
-@@ -1515,6 +1521,11 @@ static int param_set_blmode_pulse(const char *val, const struct kernel_param *kp)
- 		pr_err(DRV_NAME ": blmode_pulse: no blmode pin on this board (blmode_gpio=-1)\\n");
+@@ -1515,4 +1521,9 @@ static int param_set_blmode_pulse(const char *val, const struct kernel_param *kp)
+ 		pr_err(DRV_NAME ": blmode_pulse: no blmode pin on this board (blmode_gpio=-1)\n");
  		return -ENODEV;
  	}
 +	if (rtl_nrst_gpio < 0) {
 +		mutex_unlock(&nrst_pulse_lock);
-+		pr_err(DRV_NAME ": blmode_pulse: no nRST pin mapped on this board\\n");
++		pr_err(DRV_NAME ": blmode_pulse: no nRST pin mapped on this board\n");
 +		return -ENODEV;
 +	}
  	if (rtl_blmode_gpio == rtl_nrst_gpio) {
-@@ -1770,7 +1781,13 @@ static void __init bridge_seed_defaults_from_dt(void)
+@@ -1770,8 +1781,13 @@ static void __init bridge_seed_defaults_from_dt(void)
  	if (!np)
  		return;
  
@@ -104,7 +104,7 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
 +		/* mtdblock2 is the factory-compatible rootfs partition index.
 +		 * The MOES board's EFR32 reset GPIO has not been identified:
 +		 * explicitly disable the bridge reset output until it is. */
-+		bootargs = "console=ttyS0,38400 loglevel=7 root=/dev/mtdblock2 rootfstype=squashfs rtl8196e_uart_bridge.nrst_gpio=-1";
++		bootargs = "console=ttyS0,38400 loglevel=7 root=/dev/mtdblock2 rootfstype=squashfs";
 +	};
 +
 +	memory@0 {
@@ -135,6 +135,8 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
 +		compatible = "realtek,rtl8196e-uart-bridge";
 +		/* The user's board measurements/wiring confirm RTS/CTS. */
 +		realtek,hw-flow-control;
++		/* Do not use the driver's Lidl GPIO12 nRST default on MOES. */
++		realtek,no-nrst-gpio;
 +	};
 +};
 +
