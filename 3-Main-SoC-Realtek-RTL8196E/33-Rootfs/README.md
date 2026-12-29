@@ -84,6 +84,29 @@ cd dropbear && ./build_dropbear.sh && cd ..
 ./build_rootfs.sh
 ```
 
+## MOES NH-GWZ1 partition mapping
+
+The MOES board has an additional factory `tuya-label` partition between
+`rootfs` and writable JFFS2 data:
+
+| MTD index | Label | Offset | Size |
+|---:|---|---:|---:|
+| 0 | boot+cfg | 0x000000 | 0x020000 |
+| 1 | linux | 0x020000 | 0x1e0000 |
+| 2 | rootfs | 0x200000 | 0x200000 |
+| 3 | tuya-label | 0x400000 | 0x020000 |
+| 4 | jffs2-fs | 0x420000 | 0xbe0000 |
+
+The bootstrap discovers the writable partition by the exact `jffs2-fs`
+partition label in `/proc/mtd`; it does not assume the reference-board
+`mtdblock3` index. If the partition cannot be found or mounted, it does not
+erase or format any flash. The MOES rootfs build rejects a wrapped image larger
+than the 2 MiB factory rootfs partition.
+
+This is an initial bring-up rootfs, not a complete Tuya application image.
+The factory Tuya label partition is preserved separately and is not mounted
+as `/userdata`.
+
 ## Output
 
 - `rootfs.bin` — Flashable SquashFS image with Realtek header (~2 MB)
