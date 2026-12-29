@@ -38,7 +38,7 @@ jobs:
             bzip2 xz-utils \
             zlib1g-dev libexpat1-dev \
             libc6-i386 zlib1g:i386 \
-            python3 git file
+            python3 git file fakeroot squashfs-tools
 
       - name: Build crosstool-NG
         run: |
@@ -86,6 +86,26 @@ jobs:
             boot-img/moes/boot.bin \
             btcode/build-ramtest/test.bin \
             > moes-sha256.txt
+
+      - name: Build MOES root filesystem
+        run: |
+          set -euo pipefail
+
+          ROOTFS="3-Main-SoC-Realtek-RTL8196E/33-Rootfs"
+          export PROJECT_ROOT="$GITHUB_WORKSPACE"
+
+          "$ROOTFS/busybox/build_busybox.sh"
+          "$ROOTFS/dropbear/build_dropbear.sh"
+          "$ROOTFS/build_rootfs.sh"
+
+          IMAGE="$ROOTFS/rootfs.bin"
+          test -s "$IMAGE"
+          SIZE="$(stat -c '%s' "$IMAGE")"
+          MAX=2097152
+          echo "MOES rootfs image: $SIZE bytes (partition limit: $MAX)"
+          test "$SIZE" -le "$MAX"
+          sha256sum "$IMAGE" > moes-rootfs-sha256.txt
+          cat moes-rootfs-sha256.txt
 
       - name: Build MOES Linux 6.18 kernel
         env:
@@ -137,6 +157,8 @@ jobs:
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/boot-img/moes/boot.bin
             3-Main-SoC-Realtek-RTL8196E/32-Kernel/kernel-img/moes-nh-gwz1/kernel-6.18.img
             moes-kernel-sha256.txt
+            3-Main-SoC-Realtek-RTL8196E/33-Rootfs/rootfs.bin
+            moes-rootfs-sha256.txt
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
             moes-compiler-diagnostics.txt
