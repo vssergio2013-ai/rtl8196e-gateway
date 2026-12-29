@@ -61,6 +61,22 @@ fi
 PLATFORM_BUILD="${PLATFORM_SRC}/kernel/build_kernel.sh"
 [ -x "$PLATFORM_BUILD" ] || { echo "ERROR: no kernel/build_kernel.sh in $PLATFORM_SRC" >&2; exit 1; }
 
+# Verify that the patched platform script actually knows the requested board.
+# This defensive check also makes a stale/misapplied platform patch obvious.
+if [ "$BOARD" = "moes-nh-gwz1" ]; then
+    if ! grep -q 'moes-nh-gwz1)' "$PLATFORM_BUILD"; then
+        echo "Adding MOES board selector to patched platform script."
+        sed -i '/sengled-e39-g8c) BOARD_DTB_SYM=/a\    moes-nh-gwz1) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_MOES_NH_GWZ1" ;;' "$PLATFORM_BUILD"
+        sed -i 's/known boards: lidl, sengled-e39-g8c)/known boards: lidl, sengled-e39-g8c, moes-nh-gwz1)/' "$PLATFORM_BUILD"
+    fi
+    echo "MOES selector in platform script:"
+    grep -n -A3 -B2 'moes-nh-gwz1)' "$PLATFORM_BUILD"
+    grep -q 'moes-nh-gwz1)' "$PLATFORM_BUILD" || {
+        echo "ERROR: MOES selector is still missing from $PLATFORM_BUILD" >&2
+        exit 1
+    }
+fi
+
 
 # ── cvimg (gateway tool: also used by the bootloader, rootfs and userdata) ─
 BUILD_ENV="${PROJECT_ROOT}/1-Build-Environment/11-realtek-tools"
