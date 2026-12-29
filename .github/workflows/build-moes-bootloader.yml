@@ -118,8 +118,13 @@ jobs:
           test -s "$IMAGE"
           SIZE="$(stat -c '%s' "$IMAGE")"
           MAX=12451840
-          echo "MOES userdata image: $SIZE bytes (partition limit: $MAX)"
-          test "$SIZE" -le "$MAX"
+          EXPECTED=$((MAX + 16))
+          echo "MOES userdata image: $SIZE bytes (expected: $EXPECTED; MTD payload: $MAX)"
+          test "$SIZE" -eq "$EXPECTED"
+          HEADER_BURN_ADDR="$(od -An -N4 -j8 -tx1 "$IMAGE" | tr -d ' \\n')"
+          HEADER_PAYLOAD_LEN="$(od -An -N4 -j12 -tx1 "$IMAGE" | tr -d ' \\n')"
+          test "$HEADER_BURN_ADDR" = "00420000"
+          test "$HEADER_PAYLOAD_LEN" = "00be0000"
           sha256sum "$IMAGE" > moes-userdata-sha256.txt
           cat moes-userdata-sha256.txt
 
