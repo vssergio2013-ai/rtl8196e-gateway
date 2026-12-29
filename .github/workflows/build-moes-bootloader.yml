@@ -162,7 +162,15 @@ jobs:
           test -s fullflash.bin
           test "$(stat -c '%s' fullflash.bin)" -eq 16777216
           ./lib/fullflash_crc.sh check fullflash.bin
+
+          # build_fullflash.sh intentionally rebuilds rootfs.bin and userdata.bin.
+          # Refresh their manifests AFTER that rebuild so the artifact hashes match
+          # the exact component files embedded in fullflash.bin.
+          sha256sum 3-Main-SoC-Realtek-RTL8196E/33-Rootfs/rootfs.bin > moes-rootfs-sha256.txt
+          sha256sum 3-Main-SoC-Realtek-RTL8196E/34-Userdata/userdata.bin > moes-userdata-sha256.txt
           sha256sum fullflash.bin > moes-fullflash-sha256.txt
+          cat moes-rootfs-sha256.txt
+          cat moes-userdata-sha256.txt
           cat moes-fullflash-sha256.txt
 
       - name: Diagnose compiler include paths
