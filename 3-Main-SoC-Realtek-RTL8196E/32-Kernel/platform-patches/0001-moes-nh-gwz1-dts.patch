@@ -102,8 +102,8 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
 +
 +	chosen {
 +		/* mtdblock2 is the factory-compatible rootfs partition index.
-+		 * The MOES board's EFR32 reset GPIO has not been identified:
-+		 * explicitly disable the bridge reset output until it is. */
++		 * The MOES board's EFR32 reset GPIO has not been identified;
++		 * the radio-bridge node below disables the inherited GPIO12. */
 +		bootargs = "console=ttyS0,38400 loglevel=7 root=/dev/mtdblock2 rootfstype=squashfs";
 +	};
 +
