@@ -57,8 +57,10 @@ if [ -d "${PLATFORM_PATCH_DIR}" ] && find "${PLATFORM_PATCH_DIR}" -maxdepth 1 -t
     echo "Platform patches applied; pinned source remains unchanged."
 fi
 
+# Resolve the build script only after PLATFORM_SRC points at the patched copy.
 PLATFORM_BUILD="${PLATFORM_SRC}/kernel/build_kernel.sh"
 [ -x "$PLATFORM_BUILD" ] || { echo "ERROR: no kernel/build_kernel.sh in $PLATFORM_SRC" >&2; exit 1; }
+
 
 # ── cvimg (gateway tool: also used by the bootloader, rootfs and userdata) ─
 BUILD_ENV="${PROJECT_ROOT}/1-Build-Environment/11-realtek-tools"
