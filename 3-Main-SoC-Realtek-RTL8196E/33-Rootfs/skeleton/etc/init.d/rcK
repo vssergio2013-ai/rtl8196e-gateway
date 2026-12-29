@@ -1,0 +1,11 @@
+#!/bin/sh
+#
+# rcK - Safe shutdown dispatcher for the MOES rootfs.
+# Never invoke a shutdown script from an unmarked factory Tuya userdata tree.
+#
+
+if [ -f /userdata/.moes-userdata-v1 ] && [ -x /userdata/etc/init.d/rcK ]; then
+    exec /bin/sh /userdata/etc/init.d/rcK "$@"
+fi
+
+exit 0
