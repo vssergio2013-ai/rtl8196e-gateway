@@ -38,7 +38,7 @@ jobs:
             bzip2 xz-utils \
             zlib1g-dev libexpat1-dev \
             libc6-i386 zlib1g:i386 \
-            python3 git file fakeroot squashfs-tools
+            python3 git file fakeroot squashfs-tools mtd-utils
 
       - name: Build crosstool-NG
         run: |
@@ -121,8 +121,8 @@ jobs:
           EXPECTED=$((MAX + 16))
           echo "MOES userdata image: $SIZE bytes (expected: $EXPECTED; MTD payload: $MAX)"
           test "$SIZE" -eq "$EXPECTED"
-          HEADER_BURN_ADDR="$(od -An -N4 -j8 -tx1 "$IMAGE" | tr -d ' \\n')"
-          HEADER_PAYLOAD_LEN="$(od -An -N4 -j12 -tx1 "$IMAGE" | tr -d ' \\n')"
+          HEADER_BURN_ADDR="$(od -An -N4 -j8 -tx1 "$IMAGE" | tr -d ' \n')"
+          HEADER_PAYLOAD_LEN="$(od -An -N4 -j12 -tx1 "$IMAGE" | tr -d ' \n')"
           test "$HEADER_BURN_ADDR" = "00420000"
           test "$HEADER_PAYLOAD_LEN" = "00be0000"
           sha256sum "$IMAGE" > moes-userdata-sha256.txt
