@@ -18,7 +18,7 @@
 # Supported values. The default board is lidl and the default kernel line 6.18;
 # together they reproduce the historical single-image (kernel-6.18.img) path, so
 # a Lidl user who sets neither BOARD nor KERNEL gets exactly the old behaviour.
-KERNEL_IMG_KNOWN_BOARDS="lidl sengled-e39-g8c"
+KERNEL_IMG_KNOWN_BOARDS="lidl sengled-e39-g8c moes-nh-gwz1"
 KERNEL_IMG_KNOWN_KERNELS="6.18 7.3"
 KERNEL_IMG_DEFAULT_BOARD="lidl"
 KERNEL_IMG_DEFAULT_KERNEL="6.18"
@@ -93,7 +93,11 @@ resolve_boot_image() {
         echo "Error: unknown BOARD '$board' (known: ${KERNEL_IMG_KNOWN_BOARDS})." >&2
         return 1
     fi
-    local img="${BOOT_IMG_ROOT}/${board}/boot.bin"
+    # The MOES kernel/DTS name is moes-nh-gwz1, while the bootloader
+    # source/build slot is boards/moes and boot-img/moes.
+    local boot_board="$board"
+    [ "$board" = "moes-nh-gwz1" ] && boot_board="moes"
+    local img="${BOOT_IMG_ROOT}/${boot_board}/boot.bin"
     if [ ! -f "$img" ]; then
         echo "Error: bootloader image not found: ${img}" >&2
         echo "  Build it: (cd 3-Main-SoC-Realtek-RTL8196E/31-Bootloader && BOARD=${board} ./build_bootloader.sh)" >&2
@@ -132,13 +136,16 @@ board_guard_model_sig() {
     case "$1" in
         lidl)            echo "Lidl" ;;
         sengled-e39-g8c) echo "Sengled" ;;
+        moes-nh-gwz1)    echo "MOES" ;;
     esac
 }
 
 # board_guard_ddr_pair <board> — "0X1004VALUE 0X1008VALUE" from board.h, upper
 # case for comparison. Nothing echoed (and non-zero) when board.h is missing.
 board_guard_ddr_pair() {
-    local bh="${BOARD_H_ROOT}/${1}/board.h" a b
+    local board_dir="$1" bh a b
+    [ "$board_dir" = "moes-nh-gwz1" ] && board_dir="moes"
+    bh="${BOARD_H_ROOT}/${board_dir}/board.h"
     [ -f "$bh" ] || return 1
     a="$(awk '$2=="BOARD_DDR_REG_1004"{print $3; exit}' "$bh")"
     b="$(awk '$2=="BOARD_DDR_REG_1008"{print $3; exit}' "$bh")"
