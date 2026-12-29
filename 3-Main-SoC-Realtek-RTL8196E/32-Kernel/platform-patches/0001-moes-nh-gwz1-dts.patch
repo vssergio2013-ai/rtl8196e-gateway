@@ -1,0 +1,161 @@
+diff --git a/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile b/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile
+index a5e900bd858c650cf9fa5488b35f576add022a92..0000000000000000000000000000000000000000 100644
+--- a/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile
++++ b/kernel/files-6.18/arch/mips/boot/dts/realtek/Makefile
+@@ -11,6 +11,7 @@ dtb-$(CONFIG_DTB_RTL8196E_GEN)	+= rtl8196e.dtb
+ 
+ dtb-$(CONFIG_DTB_RTL8196E_SENGLED_E39_G8C)	+= rtl8196e-sengled-e39-g8c.dtb
++dtb-$(CONFIG_DTB_RTL8196E_MOES_NH_GWZ1)	+= rtl8196e-moes-nh-gwz1.dtb
+ 
+ obj-y				+= $(patsubst %.dtb, %.dtb.o, $(dtb-y))
+diff --git a/kernel/files-6.18/arch/mips/realtek/Kconfig b/kernel/files-6.18/arch/mips/realtek/Kconfig
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000 100644
+--- a/kernel/files-6.18/arch/mips/realtek/Kconfig
++++ b/kernel/files-6.18/arch/mips/realtek/Kconfig
+@@ -39,6 +39,10 @@ config DTB_RTL8196E_SENGLED_E39_G8C
+ 		bool "Sengled Smart Hub G4 E39-G8C (rtl8196e-sengled-e39-g8c.dtb)"
+ 		depends on SOC_RTL8196E
+ 		select BUILTIN_DTB
++
++	config DTB_RTL8196E_MOES_NH_GWZ1
++		bool "MOES NH-GWZ1 REV1.0.1 (rtl8196e-moes-nh-gwz1.dtb)"
++		depends on SOC_RTL8196E
++		select BUILTIN_DTB
+ 
+ endchoice
+diff --git a/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts b/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts
+new file mode 100644
+index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000
+--- /dev/null
++++ b/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts
+@@ -0,0 +1,130 @@
++// SPDX-License-Identifier: GPL-2.0
++/dts-v1/;
++#include <dt-bindings/gpio/gpio.h>
++#include "rtl819x.dtsi"
++
++/ {
++	compatible = "moes,nh-gwz1", "realtek,rtl8196e", "realtek,rtl819x-soc";
++	model = "MOES NH-GWZ1 REV1.0.1";
++
++	chosen {
++		/* mtdblock2 is the factory-compatible rootfs partition index.
++		 * The MOES board's EFR32 reset GPIO has not been identified:
++		 * explicitly disable the bridge reset output until it is. */
++		bootargs = "console=ttyS0,38400 loglevel=7 root=/dev/mtdblock2 rootfstype=squashfs rtl8196e_uart_bridge.nrst_gpio=-1";
++	};
++
++	memory@0 {
++		device_type = "memory";
++		reg = <0x00000000 0x02000000>; /* 32 MiB */
++	};
++
++	reserved-memory {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		ranges;
++
++		/* Matches the 32 MiB bootloader DRAM top (0xA2000000 KSEG1). */
++		boothold: boothold@1ffe000 {
++			reg = <0x01FFE000 0x1000>;
++			no-map;
++		};
++
++		wdtcrash: watchdog-crash@1ffd000 {
++			reg = <0x01FFD000 0x1000>;
++			no-map;
++		};
++	};
++
++	/* No MOES LED GPIO has been verified yet: do not inherit Lidl wiring. */
++
++	radio-bridge {
++		compatible = "realtek,rtl8196e-uart-bridge";
++		/* The user's board measurements/wiring confirm RTS/CTS. */
++		realtek,hw-flow-control;
++	};
++};
++
++&uart0 {
++	status = "okay";
++};
++
++&uart1 {
++	status = "okay";
++};
++
++&gpio0 {
++	status = "okay";
++};
++
++&watchdog {
++	status = "okay";
++	memory-region = <&wdtcrash>;
++};
++
++&spi0 {
++	status = "okay";
++
++	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
++		spi-max-frequency = <25000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			partition@0 {
++				label = "boot+cfg";
++				reg = <0x000000 0x020000>;
++				read-only;
++			};
++			partition@20000 {
++				label = "linux";
++				reg = <0x020000 0x1e0000>;
++			};
++			partition@200000 {
++				label = "rootfs";
++				reg = <0x200000 0x200000>;
++			};
++			partition@400000 {
++				label = "tuya-label";
++				reg = <0x400000 0x020000>;
++				read-only;
++			};
++			partition@420000 {
++				label = "jffs2-fs";
++				reg = <0x420000 0xbe0000>;
++			};
++		};
++	};
++};
++
++&ethernet {
++	status = "okay";
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	/* Values are taken from the factory boot log. untag-ports=0 is a
++	 * compile/bring-up placeholder only, NOT a validated switch config.
++	 * Do not use this DTB for a flash install or expect normal Ethernet
++	 * until the factory untagged-port masks have been recovered. */
++	interface@0 {
++		reg = <0>;
++		ifname = "eth0";
++		vlan-id = <9>;
++		member-ports = <0x10f>;
++		untag-ports = <0x0>;
++		mtu = <1500>;
++	};
++
++	interface@1 {
++		reg = <1>;
++		ifname = "eth1";
++		vlan-id = <8>;
++		member-ports = <0x10>;
++		untag-ports = <0x0>;
++		mtu = <1500>;
++	};
++};
