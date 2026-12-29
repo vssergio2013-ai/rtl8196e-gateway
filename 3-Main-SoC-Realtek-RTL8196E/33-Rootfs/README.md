@@ -54,8 +54,8 @@ Mount SquashFS rootfs
 /etc/init.d/rcS (bootstrap):
   1. Mount /proc, /sys, /var (ramfs), /dev/pts
   2. Create MTD device nodes if needed
-  3. Mount /userdata (JFFS2 on mtdblock3)
-  4. Execute /userdata/etc/init.d/S??* scripts
+  3. Find and mount the partition labelled `jffs2-fs` (MOES is mtdblock4)
+  4. Execute `/userdata/etc/init.d/S??*` only when `/userdata/.moes-userdata-v1` exists
   ↓
 System ready
 ```
