@@ -82,39 +82,19 @@ fi
 FW_VERSION="$(head -n1 "${SCRIPT_DIR}/../VERSION" 2>/dev/null)"
 export KERNEL BOARD CVIMG
 export KCONFIG_FILE="${KCONFIG_FILE:-${SCRIPT_DIR}/config-${KERNEL}-realtek.txt}"
-# MOES requires the driver's second VLAN-backed interface. Keep this
-# board-specific so Lidl/Sengled builds retain their original config.
+
+# The MOES switch uses two VLAN-backed netdevs. Enable the second interface
+# only for this board, without changing Lidl or Sengled build configurations.
 if [ "$BOARD" = "moes-nh-gwz1" ]; then
     MOES_KCONFIG="${PROJECT_ROOT}/.platform-work/config-${KERNEL}-moes-${PLATFORM_COMMIT}.txt"
     mkdir -p "$(dirname "$MOES_KCONFIG")"
     cp "$KCONFIG_FILE" "$MOES_KCONFIG"
-    if ! grep -q '^CONFIG_RTL8196E_ETH_MULTI_IFACE=yexport IMEM_POLICY_DIR="${IMEM_POLICY_DIR:-${SCRIPT_DIR}/scripts/imem/policies}"
-export TEXT_LAYOUT_ROOT="${TEXT_LAYOUT_ROOT:-${SCRIPT_DIR}/scripts/imem/layouts}"
-export TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-${PROJECT_ROOT}/x-tools/mips-lexra-linux-musl}"
-# The toolchain recipe is the platform's, for the kernel and for the rest of
-# this firmware alike: the platform's build checks the toolchain against it.
-export LOCALVERSION_BASE="-rtl8196e${FW_VERSION:+-v${FW_VERSION}}"
-export BUILD_ROOT="${BUILD_ROOT:-${SCRIPT_DIR}}"
-export IMAGE_OUT="${IMAGE_OUT:-${SCRIPT_DIR}/kernel-img/${BOARD}/kernel-${KERNEL}.img}"
-
-echo "Platform:    $PLATFORM_SRC @ ${PLATFORM_COMMIT}"
-"$PLATFORM_BUILD" "$@"
-
-case " $* " in
-    *" menuconfig "*|*" olddefconfig "*|*" vmlinux "*|*" no-package "*|*" --help "*|*" -h "*) ;;
-    *)
-        if [ "$BOARD" = "lidl" ] && [ "$KERNEL" = "6.18" ]; then
-            echo "Flash with:  ./flash_kernel.sh"
-        else
-            echo "Flash with:  BOARD=${BOARD} KERNEL=${KERNEL} ./flash_kernel.sh"
-        fi
-        ;;
-esac
- "$MOES_KCONFIG"; then
+    if ! grep -q '^CONFIG_RTL8196E_ETH_MULTI_IFACE=y$' "$MOES_KCONFIG"; then
         printf '\nCONFIG_RTL8196E_ETH_MULTI_IFACE=y\n' >> "$MOES_KCONFIG"
     fi
     export KCONFIG_FILE="$MOES_KCONFIG"
 fi
+
 export IMEM_POLICY_DIR="${IMEM_POLICY_DIR:-${SCRIPT_DIR}/scripts/imem/policies}"
 export TEXT_LAYOUT_ROOT="${TEXT_LAYOUT_ROOT:-${SCRIPT_DIR}/scripts/imem/layouts}"
 export TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-${PROJECT_ROOT}/x-tools/mips-lexra-linux-musl}"
