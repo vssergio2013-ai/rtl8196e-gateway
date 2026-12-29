@@ -111,7 +111,6 @@ if [ "$BOARD" = "moes-nh-gwz1" ]; then
         printf '\nCONFIG_RTL8196E_ETH_MULTI_IFACE=y\n' >> "$MOES_KCONFIG"
     fi
     export KCONFIG_FILE="$MOES_KCONFIG"
-fi
 
     # The shipped 6.18.70 I-MEM policy was benchmarked for the stock
     # single-interface board and fills all 15,872 usable bytes. MOES adds a
