@@ -1,7 +1,8 @@
 # 34-Userdata — JFFS2 overlay (apps + persistent config)
 
-Persistent, writable 12 MB JFFS2 partition mounted at `/userdata`. The on-device tree is
-packaged from `skeleton/`; app sources live in per-app subdirectories here, each with a
+Persistent, writable JFFS2 partition mounted at `/userdata`. The reference boards use
+12 MiB; MOES NH-GWZ1 uses 0xBE0000 bytes (11.875 MiB) starting at flash offset 0x420000.
+The on-device tree is packaged from `skeleton/`; app sources live in per-app subdirectories here, each with a
 `build_<app>.sh` that cross-compiles with the Lexra musl toolchain and installs into
 `skeleton/`.
 
