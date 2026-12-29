@@ -6,7 +6,7 @@
 # 1. Mounts essential filesystems (proc, sys, var)
 # 2. Creates MTD device nodes if needed
 # 3. Mounts /userdata JFFS2 partition
-# 4. Executes init scripts from /userdata/etc/init.d/
+# 4. Executes only project-owned scripts from /userdata/moes/etc/init.d/
 #
 # J. Nilo - December 2025
 #
@@ -68,19 +68,23 @@ else
     echo "No automatic erase is attempted; inspect /proc/mtd and JFFS2 before recovery."
 fi
 
-# Execute user init scripts from /userdata
-if [ -d /userdata/etc/init.d ]; then
+# Execute only scripts in our dedicated MOES namespace.
+# The factory Tuya filesystem may contain /userdata/etc/init.d scripts;
+# never execute those. Our writable data partition uses /userdata/moes.
+MOES_INIT_DIR="/userdata/moes/etc/init.d"
+if [ -d "$MOES_INIT_DIR" ]; then
     echo ""
-    echo "===== Launching userdata services ====="
-    for i in /userdata/etc/init.d/S??*; do
+    echo "===== Launching MOES userdata services ====="
+    for i in "$MOES_INIT_DIR"/S??*; do
+        [ -f "$i" ] || continue
         if [ -x "$i" ]; then
             echo "Starting ${i##*/}"
             "$i" start
         fi
     done
-    echo "Userdata services started"
+    echo "MOES userdata services started"
 else
-    echo "WARNING: /userdata/etc/init.d not found"
+    echo "No MOES userdata services installed yet"
 fi
 
 echo ""
