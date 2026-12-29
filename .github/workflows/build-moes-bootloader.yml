@@ -147,6 +147,24 @@ jobs:
           sha256sum "$IMAGE" > moes-kernel-sha256.txt
           cat moes-kernel-sha256.txt
 
+      - name: Assemble MOES 16 MiB fullflash image (no flashing)
+        env:
+          BOARD: moes-nh-gwz1
+          KERNEL: "6.18"
+          NET_MODE: skip
+          PROJECT_ROOT: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+
+          # This creates a file only; it does not contact or write to the gateway.
+          ./build_fullflash.sh -q
+
+          test -s fullflash.bin
+          test "$(stat -c '%s' fullflash.bin)" -eq 16777216
+          ./lib/fullflash_crc.sh check fullflash.bin
+          sha256sum fullflash.bin > moes-fullflash-sha256.txt
+          cat moes-fullflash-sha256.txt
+
       - name: Diagnose compiler include paths
         if: always()
         run: |
@@ -182,6 +200,8 @@ jobs:
             moes-rootfs-sha256.txt
             3-Main-SoC-Realtek-RTL8196E/34-Userdata/userdata.bin
             moes-userdata-sha256.txt
+            fullflash.bin
+            moes-fullflash-sha256.txt
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/btcode/build-ramtest/test.bin
             3-Main-SoC-Realtek-RTL8196E/31-Bootloader/moes-sha256.txt
             moes-compiler-diagnostics.txt
