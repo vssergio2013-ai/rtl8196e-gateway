@@ -38,7 +38,7 @@
 #
 # Output: userdata.bin (ready to flash)
 #
-# Flash: GD25Q127 (16MB SPI NOR, 64KB erase blocks)
+# Flash: GD25Q128 (16MB SPI NOR, 64KB erase blocks)
 #
 # J. Nilo - December 2025
 
@@ -261,18 +261,32 @@ if [ "$QUIET" -eq 0 ]; then
 fi
 log ""
 
-# JFFS2 image creation with sumtool optimization
-# Partition mtd3 spans 0x400000-0x1000000 -> 0xC00000 bytes (12MB).
-# cvimg sets Header.len = payload_size + 2 (checksum). To make burnLen fit exactly
-# 0xC00000, we pad the final JFFS2 to 0xC00000 - 2 = 0xBFFFFE.
-# NOTE: Keep erase size in sync with kernel MTD layout. Here: 64KB (SPI NOR).
+# JFFS2 image creation. The factory MOES board has a 128 KiB label
+# partition before userdata, unlike the 12 MiB reference-board layout.
+# MOES geometry is confirmed by its stock boot log: offset 0x420000,
+# size 0xBE0000, erase size 0x10000.
 ERASEBLOCK_HEX=0x10000
-PARTITION_SIZE_HEX=0xC00000
-JFFS2_PAD_HEX=$((PARTITION_SIZE_HEX - 2))
+case "${BOARD:-generic}" in
+    moes|moes-nh-gwz1)
+        PARTITION_OFFSET_HEX=0x420000
+        PARTITION_SIZE_HEX=0xBE0000
+        ;;
+    generic|lidl|sengled-e39-g8c)
+        PARTITION_OFFSET_HEX=0x400000
+        PARTITION_SIZE_HEX=0xC00000
+        ;;
+    *)
+        echo "Unsupported BOARD='${BOARD}' for userdata image geometry" >&2
+        exit 1
+        ;;
+esac
+PARTITION_SIZE=$((PARTITION_SIZE_HEX))
+JFFS2_PAD=$((PARTITION_SIZE - 2))
 
-log "Generating JFFS2 (big endian, 64KB eraseblocks, zlib-only, padded to ${JFFS2_PAD_HEX} bytes)..."
-# Force zlib-only: -X enables zlib, -x disables rtime (on by default in mkfs.jffs2)
-# Kernel has CONFIG_JFFS2_ZLIB=y but NOT rtime/lzo/rubin
+log "Target board: ${BOARD:-generic}"
+log "JFFS2 geometry: offset=${PARTITION_OFFSET_HEX}, size=${PARTITION_SIZE_HEX}, erase=${ERASEBLOCK_HEX}"
+log "Generating big-endian JFFS2 (zlib-only), padded to ${JFFS2_PAD} bytes..."
+# Kernel config enables JFFS2_ZLIB, not rtime/lzo/rubin.
 fakeroot mkfs.jffs2 \
   -r "$SKELETON_DIR" \
   -o "${SCRIPT_DIR}/userdata.jffs2" \
@@ -280,7 +294,7 @@ fakeroot mkfs.jffs2 \
   -b \
   -n \
   --squash \
-  --pad=${JFFS2_PAD_HEX} \
+  --pad=${JFFS2_PAD} \
   -X zlib \
   -x rtime \
   -x lzo
@@ -288,25 +302,33 @@ fakeroot mkfs.jffs2 \
 log "JFFS2 image created"
 log ""
 
-# Convert to RTL format
+# Convert to Realtek format. cvimg adds a 16-byte header and two
+# checksum bytes; resulting burn length must fit the MTD partition.
 log "Converting to RTL format (signature r6cr)..."
 if [ "$QUIET" -eq 1 ]; then
     $CVIMG_TOOL \
         -i userdata.jffs2 \
         -o userdata.bin \
         -e 0x80c00000 \
-        -b 0x400000 \
+        -b "$PARTITION_OFFSET_HEX" \
         -s r6cr >/dev/null
 else
     $CVIMG_TOOL \
         -i userdata.jffs2 \
         -o userdata.bin \
         -e 0x80c00000 \
-        -b 0x400000 \
+        -b "$PARTITION_OFFSET_HEX" \
         -s r6cr
 fi
 
-# Remove intermediate file
+USERDATA_IMAGE_SIZE=$(stat -c%s userdata.bin 2>/dev/null || stat -f%z userdata.bin)
+if [ "$USERDATA_IMAGE_SIZE" -gt "$PARTITION_SIZE" ]; then
+    echo "ERROR: userdata.bin is ${USERDATA_IMAGE_SIZE} bytes; partition limit is ${PARTITION_SIZE}" >&2
+    exit 1
+fi
+log "Validated userdata.bin: ${USERDATA_IMAGE_SIZE} / ${PARTITION_SIZE} bytes"
+
+# Remove intermediate file only after validation.
 rm -f userdata.jffs2
 
 log ""
