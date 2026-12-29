@@ -21,7 +21,7 @@
 # Usage: ./create_fullflash.sh [--flash] [--boot-ip IP] [--output FILE]
 #
 # Environment variables (for non-interactive use):
-#   BOARD       - "lidl" (default) or "sengled-e39-g8c" (selects the kernel image)
+#   BOARD       - "lidl" (default), "sengled-e39-g8c", or "moes-nh-gwz1"
 #   KERNEL      - "6.18" (default) or "7.3" (selects the kernel line)
 #   NET_MODE    - "static", "dhcp", or "skip"
 #   IPADDR      - Static IP address for the gateway
@@ -56,6 +56,7 @@ RTL_DIR="${SCRIPT_DIR}/3-Main-SoC-Realtek-RTL8196E"
 # image; a Lidl user who sets neither gets the historical kernel-6.18.img.
 BOARD="${BOARD:-lidl}"
 KERNEL="${KERNEL:-6.18}"
+export BOARD
 
 # The bootloader is board-specific (DRAM bring-up) — resolved from the same
 # per-board pre-built layout as the kernel (discussion #140).
@@ -75,11 +76,30 @@ DO_FLASH=false
 
 FLASH_SIZE=$((16 * 1024 * 1024))  # 16 MiB
 
-# Partition offsets (must match kernel DTS)
-OFF_BOOT=0x000000      # boot+cfg  128 KiB
-OFF_KERNEL=0x020000    # kernel    1920 KiB
-OFF_ROOTFS=0x200000    # rootfs    2048 KiB
-OFF_USERDATA=0x400000  # userdata  12288 KiB
+# Partition offsets (must match the selected board's kernel DTS).
+# MOES has an additional factory-confirmed empty tuya-label partition.
+OFF_BOOT=0x000000
+OFF_KERNEL=0x020000
+OFF_ROOTFS=0x200000
+ROOTFS_PART_SIZE=0x200000
+case "$BOARD" in
+    moes-nh-gwz1)
+        OFF_TUYA_LABEL=0x400000
+        TUYA_LABEL_SIZE=0x20000
+        OFF_USERDATA=0x420000
+        USERDATA_PART_SIZE=0xBE0000
+        ;;
+    lidl|sengled-e39-g8c)
+        OFF_TUYA_LABEL=""
+        TUYA_LABEL_SIZE=0
+        OFF_USERDATA=0x400000
+        USERDATA_PART_SIZE=0xC00000
+        ;;
+    *)
+        echo "Error: unsupported BOARD '$BOARD' for fullflash assembly" >&2
+        exit 1
+        ;;
+esac
 
 CVIMG_HDR=16  # cvimg header size
 
@@ -221,10 +241,10 @@ kernel_data=$(stat -c%s "$KERNEL_IMG")           # kept with header
 rootfs_data=$(($(stat -c%s "$ROOTFS_IMG") - CVIMG_HDR))
 userdata_data=$(($(stat -c%s "$USERDATA_IMG") - CVIMG_HDR))
 
-boot_max=$((OFF_KERNEL - OFF_BOOT - FFCRC_LEN)) # 128 KiB minus the CRC trailer (lib/fullflash_crc.sh)
+boot_max=$((OFF_KERNEL - OFF_BOOT - FFCRC_LEN)) # 128 KiB minus the CRC trailer
 kernel_max=$((OFF_ROOTFS - OFF_KERNEL))    # 1920 KiB
-rootfs_max=$((OFF_USERDATA - OFF_ROOTFS))  # 2048 KiB
-userdata_max=$((FLASH_SIZE - OFF_USERDATA)) # 12288 KiB
+rootfs_max=$((ROOTFS_PART_SIZE))           # 2048 KiB
+userdata_max=$((USERDATA_PART_SIZE))
 
 echo "Image sizes (data written to flash):"
 echo "  boot.bin:     $(numfmt --to=iec-i --suffix=B $boot_data) / $(numfmt --to=iec-i --suffix=B $boot_max)"
@@ -268,7 +288,8 @@ dd if="$KERNEL_IMG" of="$OUTPUT" bs=1 seek=$((OFF_KERNEL)) conv=notrunc 2>/dev/n
 # rootfs @ 0x200000 — strip 16-byte cvimg header
 tail -c +17 "$ROOTFS_IMG" | dd of="$OUTPUT" bs=1 seek=$((OFF_ROOTFS)) conv=notrunc 2>/dev/null
 
-# userdata @ 0x400000 — strip 16-byte cvimg header
+# MOES tuya-label @ 0x400000 remains erased (0xFF); reference boards have no label slot.
+# userdata — strip 16-byte cvimg header and place at the board-specific offset.
 tail -c +17 "$USERDATA_IMG" | dd of="$OUTPUT" bs=1 seek=$((OFF_USERDATA)) conv=notrunc 2>/dev/null
 
 # --- verify ------------------------------------------------------------------
@@ -304,7 +325,24 @@ check_magic() {
 check_magic "boot+cfg" $((OFF_BOOT))     "0bf00004"
 check_magic "kernel"   $((OFF_KERNEL))    "63733663"  # cs6c
 check_magic "rootfs"   $((OFF_ROOTFS))    "68737173"  # hsqs
+if [ -n "$OFF_TUYA_LABEL" ]; then
+    label_nonff=$(dd if="$OUTPUT" bs=1 skip=$((OFF_TUYA_LABEL)) count=$TUYA_LABEL_SIZE 2>/dev/null \
+        | od -An -v -tu1 | awk '{for (i=1; i<=NF; i++) if ($i != 255) n++} END {print n+0}')
+    if [ "$label_nonff" -ne 0 ]; then
+        echo "  tuya-label @ $(printf '0x%06X' $((OFF_TUYA_LABEL))): $label_nonff non-FF bytes [FAIL]" >&2
+        ERRORS=1
+    else
+        echo "  tuya-label @ $(printf '0x%06X' $((OFF_TUYA_LABEL))): 128 KiB erased [OK]"
+    fi
+fi
 check_magic "userdata" $((OFF_USERDATA))  "1985"       # JFFS2 magic
+
+if [ "$userdata_data" -ne "$userdata_max" ]; then
+    echo "  userdata length: $userdata_data (expected $userdata_max) [FAIL]" >&2
+    ERRORS=1
+else
+    echo "  userdata length: $userdata_data bytes [OK]"
+fi
 
 if [ $ERRORS -ne 0 ]; then
     echo ""
