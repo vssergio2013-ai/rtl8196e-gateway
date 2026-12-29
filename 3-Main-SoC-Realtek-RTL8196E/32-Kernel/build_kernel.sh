@@ -113,6 +113,15 @@ if [ "$BOARD" = "moes-nh-gwz1" ]; then
     export KCONFIG_FILE="$MOES_KCONFIG"
 fi
 
+    # The shipped 6.18.70 I-MEM policy was benchmarked for the stock
+    # single-interface board and fills all 15,872 usable bytes. MOES adds a
+    # second netdev and has a different text layout. Do not reuse that policy:
+    # build with an empty I-MEM window until a MOES-specific policy is measured.
+    export IMEM_POLICY_DISABLE=1
+    export IMEM_EMPTY=1
+    export TEXT_LAYOUT_DISABLE=1
+fi
+
 export IMEM_POLICY_DIR="${IMEM_POLICY_DIR:-${SCRIPT_DIR}/scripts/imem/policies}"
 export TEXT_LAYOUT_ROOT="${TEXT_LAYOUT_ROOT:-${SCRIPT_DIR}/scripts/imem/layouts}"
 export TOOLCHAIN_DIR="${TOOLCHAIN_DIR:-${PROJECT_ROOT}/x-tools/mips-lexra-linux-musl}"
