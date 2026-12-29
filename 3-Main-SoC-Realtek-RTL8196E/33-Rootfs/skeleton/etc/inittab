@@ -7,4 +7,4 @@
 #
 ::sysinit:/etc/init.d/rcS
 ttyS0::respawn:/sbin/getty -L 38400 ttyS0 vt100
-::shutdown:/userdata/etc/init.d/rcK
+::shutdown:/userdata/moes/etc/init.d/rcK
