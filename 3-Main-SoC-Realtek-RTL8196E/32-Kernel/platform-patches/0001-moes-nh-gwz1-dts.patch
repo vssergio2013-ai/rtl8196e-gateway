@@ -23,6 +23,21 @@ index 0000000000000000000000000000000000000000..00000000000000000000000000000000
 +		select BUILTIN_DTB
  
  endchoice
+diff --git a/kernel/build_kernel.sh b/kernel/build_kernel.sh
+--- a/kernel/build_kernel.sh
++++ b/kernel/build_kernel.sh
+@@ -140,6 +140,7 @@ BOARD="${BOARD:-lidl}"
+ case "$BOARD" in
+     lidl) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_GEN" ;;
+     sengled-e39-g8c) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_SENGLED_E39_G8C" ;;
++    moes-nh-gwz1) BOARD_DTB_SYM="CONFIG_DTB_RTL8196E_MOES_NH_GWZ1" ;;
+     *)
+-        echo "ERROR: unknown BOARD '$BOARD' (known boards: lidl, sengled-e39-g8c)" >&2
++        echo "ERROR: unknown BOARD '$BOARD' (known boards: lidl, sengled-e39-g8c, moes-nh-gwz1)" >&2
+         exit 1
+         ;;
+ esac
+
 diff --git a/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts b/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts
 new file mode 100644
 index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000
