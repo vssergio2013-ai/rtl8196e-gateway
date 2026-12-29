@@ -129,7 +129,23 @@ else
         -s r6cr >/dev/null
 fi
 
-# Remove intermediate file
+# MOES factory rootfs partition is exactly 2 MiB (offset 0x200000).
+# Validate the complete cvimg-wrapped image, not just the SquashFS payload.
+ROOTFS_MAX_BYTES=2097152
+ROOTFS_SIZE=$(stat -c%s rootfs.bin 2>/dev/null || stat -f%z rootfs.bin)
+if [ "$ROOTFS_SIZE" -gt "$ROOTFS_MAX_BYTES" ]; then
+    echo "ERROR: rootfs.bin is $ROOTFS_SIZE bytes; MOES partition limit is $ROOTFS_MAX_BYTES" >&2
+    echo "Keep rootfs.sqfs for inspection; image was not accepted." >&2
+    exit 1
+fi
+
+# Check the SquashFS signature in the payload after the 16-byte Realtek header.
+if [ "$(dd if=rootfs.bin bs=1 skip=16 count=4 2>/dev/null)" != "hsqs" ]; then
+    echo "ERROR: rootfs.bin does not contain SquashFS at the expected Realtek image offset" >&2
+    exit 1
+fi
+
+# Remove intermediate file only after validation.
 rm -f rootfs.sqfs
 
 log ""
