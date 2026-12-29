@@ -322,11 +322,20 @@ else
 fi
 
 USERDATA_IMAGE_SIZE=$(stat -c%s userdata.bin 2>/dev/null || stat -f%z userdata.bin)
-if [ "$USERDATA_IMAGE_SIZE" -gt "$PARTITION_SIZE" ]; then
-    echo "ERROR: userdata.bin is ${USERDATA_IMAGE_SIZE} bytes; partition limit is ${PARTITION_SIZE}" >&2
+EXPECTED_IMAGE_SIZE=$((PARTITION_SIZE + 16))
+if [ "$USERDATA_IMAGE_SIZE" -ne "$EXPECTED_IMAGE_SIZE" ]; then
+    echo "ERROR: userdata.bin is ${USERDATA_IMAGE_SIZE} bytes; expected ${EXPECTED_IMAGE_SIZE} (16-byte header + exact MTD payload)" >&2
     exit 1
 fi
-log "Validated userdata.bin: ${USERDATA_IMAGE_SIZE} / ${PARTITION_SIZE} bytes"
+HEADER_BURN_ADDR=$(od -An -N4 -j8 -tx1 userdata.bin | tr -d ' \n')
+HEADER_PAYLOAD_LEN=$(od -An -N4 -j12 -tx1 userdata.bin | tr -d ' \n')
+EXPECTED_BURN_ADDR=$(printf '%08x' $((PARTITION_OFFSET_HEX)))
+EXPECTED_PAYLOAD_LEN=$(printf '%08x' "$PARTITION_SIZE")
+if [ "$HEADER_BURN_ADDR" != "$EXPECTED_BURN_ADDR" ] || [ "$HEADER_PAYLOAD_LEN" != "$EXPECTED_PAYLOAD_LEN" ]; then
+    echo "ERROR: cvimg header mismatch: burn=${HEADER_BURN_ADDR}, len=${HEADER_PAYLOAD_LEN}; expected burn=${EXPECTED_BURN_ADDR}, len=${EXPECTED_PAYLOAD_LEN}" >&2
+    exit 1
+fi
+log "Validated userdata.bin: ${USERDATA_IMAGE_SIZE} bytes; burn=${HEADER_BURN_ADDR}, payload=${HEADER_PAYLOAD_LEN}"
 
 # Remove intermediate file only after validation.
 rm -f userdata.jffs2
