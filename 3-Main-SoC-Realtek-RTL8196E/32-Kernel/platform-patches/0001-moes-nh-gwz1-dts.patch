@@ -38,6 +38,53 @@ diff --git a/kernel/build_kernel.sh b/kernel/build_kernel.sh
          ;;
  esac
 
+diff --git a/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c b/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
+--- a/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
++++ b/kernel/files-6.18/drivers/net/rtl8196e-uart-bridge/rtl8196e_uart_bridge_main.c
+@@ -1405,6 +1405,12 @@ static int param_set_nrst_pulse(const char *val, const struct kernel_param *kp)
+ 		return 0;
+ 
+ 	mutex_lock(&nrst_pulse_lock);
++	if (rtl_nrst_gpio < 0) {
++		mutex_unlock(&nrst_pulse_lock);
++		pr_err(DRV_NAME ": nrst_pulse: this board has no mapped nRST GPIO\\n");
++		return -ENODEV;
++	}
+ 	nrst_lookup.table[0].chip_hwnum = rtl_nrst_gpio;
+ 	gpiod_add_lookup_table(&nrst_lookup);
+@@ -1444,7 +1450,7 @@ static int param_set_nrst_gpio(const char *val, const struct kernel_param *kp)
+ 	ret = kstrtoint(val, 0, &new_v);
+ 	if (ret)
+ 		return ret;
+-	if (new_v < 0 || new_v > 31)
++	if (new_v < -1 || new_v > 31)
+ 		return -EINVAL;
+@@ -1515,6 +1521,11 @@ static int param_set_blmode_pulse(const char *val, const struct kernel_param *kp)
+ 		pr_err(DRV_NAME ": blmode_pulse: no blmode pin on this board (blmode_gpio=-1)\\n");
+ 		return -ENODEV;
+ 	}
++	if (rtl_nrst_gpio < 0) {
++		mutex_unlock(&nrst_pulse_lock);
++		pr_err(DRV_NAME ": blmode_pulse: no nRST pin mapped on this board\\n");
++		return -ENODEV;
++	}
+ 	if (rtl_blmode_gpio == rtl_nrst_gpio) {
+@@ -1770,7 +1781,13 @@ static void __init bridge_seed_defaults_from_dt(void)
+ 	if (!np)
+ 		return;
+ 
+-	if (!rtl_nrst_gpio_set_by_user &&
++	if (!rtl_nrst_gpio_set_by_user &&
++	    of_property_read_bool(np, "realtek,no-nrst-gpio")) {
++		mutex_lock(&nrst_pulse_lock);
++		rtl_nrst_gpio = -1;
++		mutex_unlock(&nrst_pulse_lock);
++	} else if (!rtl_nrst_gpio_set_by_user &&
+ 	    !of_parse_phandle_with_args(np, "nrst-gpios", "#gpio-cells", 0,
+ 					&args)) {
+ 		if (args.args_count >= 1 && args.args[0] <= 31) {
+ 			rtl_nrst_gpio = args.args[0];
+
 diff --git a/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts b/kernel/files-6.18/arch/mips/boot/dts/realtek/rtl8196e-moes-nh-gwz1.dts
 new file mode 100644
 index 0000000000000000000000000000000000000000..0000000000000000000000000000000000000000
