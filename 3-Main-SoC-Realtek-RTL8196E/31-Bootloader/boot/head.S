@@ -128,18 +128,33 @@ after_move:
 	 */
 
 #ifdef RAMTEST_TRACE
-	/* RAMTEST: write-then-read-back BSS clear to detect RAM faults */
+	/*
+	 * RAMTEST: clear and verify BSS through the uncached KSEG1 alias.
+	 * Using KSEG0 here could read the just-written cache line back and
+	 * would not verify that the value reached DRAM.  Stop permanently
+	 * on the first mismatch; the stack is deliberately not initialized
+	 * until this BSS pass has completed.
+	 */
 	la	t0, _edata
 	la	t1, (_end - 4)
+	li	t2, 0xa0000000
+	or	t0, t0, t2
+	or	t1, t1, t2
 1:
 	sw	zero, (t0)
 	lw	t9, (t0)
 	nop
 	nop
+	bne	t9, zero, 3f
+	nop
 	beq	t0, t1, 2f
 	nop
 	addiu	t0, 4
 	b	1b
+	nop
+3:
+	/* BSS read-back mismatch: halt before using possibly bad RAM. */
+	b	3b
 	nop
 2:
 #else
